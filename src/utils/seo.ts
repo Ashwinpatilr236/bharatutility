@@ -34,6 +34,8 @@ export function getPathForView(view: ViewMode): string {
       return '/request-tool';
     case 'sanatan-next':
       return '/sanatan-next';
+    case 'bharat-tracker':
+      return '/bharat-tracker';
     case 'legal':
       if (view.page === 'about') return '/about';
       return `/legal/${view.page}`;
@@ -337,6 +339,17 @@ export function updateSeoMetadata(view: ViewMode): void {
       '@context': 'https://schema.org',
       '@type': 'WebPage',
       name: 'Request a Tool',
+      url: canonicalUrl,
+      description: description,
+    };
+  } else if (view.type === 'bharat-tracker') {
+    title = `Live Bharat Tracker — Fuel, Gold, Silver, Forex & NSE/BSE Pulse | ${SITE_NAME}`;
+    description =
+      'Track today’s live Indian petrol & diesel prices, USD/EUR/AED to INR forex rates, 24K/22K gold & silver bullion rates, and NSE/BSE market timings in real time.';
+    jsonLdData = {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'Live Bharat Tracker',
       url: canonicalUrl,
       description: description,
     };

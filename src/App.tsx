@@ -31,6 +31,7 @@ const AllToolsView = React.lazy(() => import('./components/views/AllToolsView').
 const FavoritesView = React.lazy(() => import('./components/views/FavoritesView').then(m => ({ default: m.FavoritesView })));
 const RequestToolView = React.lazy(() => import('./components/views/RequestToolView').then(m => ({ default: m.RequestToolView })));
 const SanatanNextPromoView = React.lazy(() => import('./components/views/SanatanNextPromoView').then(m => ({ default: m.SanatanNextPromoView })));
+const BharatTrackerView = React.lazy(() => import('./components/views/BharatTrackerView').then(m => ({ default: m.BharatTrackerView })));
 const BlogHomeView = React.lazy(() => import('./components/views/BlogHomeView'));
 const ArticleView = React.lazy(() => import('./components/views/ArticleView'));
 const ParkSignalView = React.lazy(() => import('./components/parksignal/ParkSignalView').then(m => ({ default: m.ParkSignalView })));
@@ -137,6 +138,10 @@ const AppContent: React.FC = () => {
 
             {view.type === 'sanatan-next' && (
               <SanatanNextPromoView />
+            )}
+
+            {view.type === 'bharat-tracker' && (
+              <BharatTrackerView />
             )}
 
             {view.type === 'legal' && (

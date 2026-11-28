@@ -132,6 +132,7 @@ export type ViewMode =
   | { type: 'contact' }
   | { type: 'request-tool' }
   | { type: 'sanatan-next' }
+  | { type: 'bharat-tracker' }
   | { type: 'admin'; section?: AdminSection; subParam?: string }
   | { type: 'legal'; page: 'privacy' | 'terms' | 'disclaimer' | 'about' | 'contact' }
   | { type: 'blog' }

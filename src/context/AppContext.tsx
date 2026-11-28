@@ -23,6 +23,7 @@ interface AppContextType {
   navigateToContact: () => void;
   navigateToRequestTool: () => void;
   navigateToSanatanNext: () => void;
+  navigateToBharatTracker: () => void;
   navigateToAdmin: (section?: AdminSection, subParam?: string) => void;
   navigateToBlog: () => void;
   navigateToGuides: (category?: string) => void;
@@ -209,6 +210,10 @@ function parseCurrentLocation(): { view: ViewMode; redirectPath?: string } {
   if (cleanPath.startsWith('/article/')) {
     const slug = cleanPath.replace('/article/', '').split('?')[0];
     return { view: { type: 'article', slug } };
+  }
+
+  if (cleanPath === '/bharat-tracker' || cleanPath === '/bharat-tracker/') {
+    return { view: { type: 'bharat-tracker' } };
   }
 
   // ── ParkSignal QR Parking Alert System Routes ──
@@ -502,6 +507,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setView({ type: 'sanatan-next' });
   };
 
+  const navigateToBharatTracker = () => {
+    setView({ type: 'bharat-tracker' });
+  };
+
   const navigateToBlog = () => setView({ type: 'blog' });
   const navigateToGuides = (category?: string) => setView({ type: 'guides', category });
   const navigateToArticle = (slug: string) => setView({ type: 'article', slug });
@@ -659,6 +668,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         navigateToGuides,
         navigateToArticle,
         navigateToParkSignal,
+        navigateToBharatTracker,
         theme,
         setTheme,
         accent,
