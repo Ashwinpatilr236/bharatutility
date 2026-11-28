@@ -11,11 +11,21 @@ interface CachedDailyRates {
   lastUpdated: string;
 }
 
-const STORAGE_KEY = 'bu_daily_rates_cache_v1';
+const STORAGE_KEY = 'bu_daily_rates_cache_v2';
 
-const getTodayISTString = (): string => {
+const getCurrentIstSlotKey = (): string => {
   try {
-    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const now = new Date();
+    const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+    const istDate = ist.toISOString().slice(0, 10);
+    const mins = ist.getUTCHours() * 60 + ist.getUTCMinutes();
+    let slot = 'closing';
+    if (mins < 360) slot = 'pre-market';
+    else if (mins < 555) slot = 'morning';
+    else if (mins < 780) slot = 'market-am';
+    else if (mins < 960) slot = 'market-pm';
+    else if (mins < 1260) slot = 'evening';
+    return `${istDate}_${slot}`;
   } catch {
     return new Date().toISOString().slice(0, 10);
   }
@@ -70,15 +80,15 @@ export const LiveCivicTicker: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    // 2. Centralized Backend On-Demand Daily Lazy Refresh Pattern
-    const todayStr = getTodayISTString();
+    // 2. Market-Time-Based Central Edge Function + Client Fallback
+    const slotKey = getCurrentIstSlotKey();
 
-    // Check fast local cache first
+    // Check fast local cache first (keyed by IST date + market slot)
     try {
       const cachedRaw = localStorage.getItem(STORAGE_KEY);
       if (cachedRaw) {
         const cached: CachedDailyRates = JSON.parse(cachedRaw);
-        if (cached && cached.date === todayStr && cached.fuelPrices && cached.usdInr) {
+        if (cached && cached.date === slotKey && cached.fuelPrices && cached.usdInr) {
           setFuelPrices(cached.fuelPrices);
           setUsdInr(cached.usdInr);
           setGoldRate(cached.goldRate);
@@ -92,7 +102,43 @@ export const LiveCivicTicker: React.FC = () => {
       let currentUsd = 92.98;
       let currentGold = 125400;
 
-      // Step A: Load static JSON baseline (/data/daily-rates.json) for instant fuel/bullion defaults
+      // Primary: Central Market-Time Supabase Edge Function (Fuel + USD/INR + Gold/Silver)
+      try {
+        const edgeRes = await fetch('https://nyqjcfutsqgxpnisvggv.supabase.co/functions/v1/daily-rates');
+        if (edgeRes.ok) {
+          const edgeJson = await edgeRes.json();
+          const r = edgeJson?.rates;
+          if (r?.fuel?.delhi?.petrol) {
+            currentFuel = {
+              delhi: r.fuel.delhi.petrol,
+              mumbai: r.fuel.mumbai?.petrol || 111.21
+            };
+          }
+          if (typeof r?.currency?.usdInr === 'number' && r.currency.usdInr >= 70 && r.currency.usdInr <= 130) {
+            currentUsd = r.currency.usdInr;
+          }
+          if (typeof r?.bullion?.gold24k_10g === 'number' && r.bullion.gold24k_10g > 50000) {
+            currentGold = r.bullion.gold24k_10g;
+          }
+          if (r?.fuel?.delhi?.petrol) {
+            setFuelPrices(currentFuel);
+            setUsdInr(currentUsd);
+            setGoldRate(currentGold);
+            try {
+              localStorage.setItem(STORAGE_KEY, JSON.stringify({
+                date: slotKey,
+                fuelPrices: currentFuel,
+                usdInr: currentUsd,
+                goldRate: currentGold,
+                lastUpdated: new Date().toISOString()
+              }));
+            } catch {}
+            return;
+          }
+        }
+      } catch {}
+
+      // Fallback Step A: Load static JSON baseline (/data/daily-rates.json)
       try {
         const staticRes = await fetch('/data/daily-rates.json');
         if (staticRes.ok) {
@@ -168,7 +214,7 @@ export const LiveCivicTicker: React.FC = () => {
 
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          date: todayStr,
+          date: slotKey,
           fuelPrices: currentFuel,
           usdInr: currentUsd,
           goldRate: currentGold,

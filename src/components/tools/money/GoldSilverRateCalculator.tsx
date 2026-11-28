@@ -33,6 +33,24 @@ export const GoldSilverRateCalculator: React.FC = () => {
     const loadBullion = async () => {
       let baseGold = 125400;
       let baseSilver = 98500;
+
+      // 1. Try Central Market-Time Edge Function (live Indian Gold & Silver)
+      try {
+        const edgeRes = await fetch('https://nyqjcfutsqgxpnisvggv.supabase.co/functions/v1/daily-rates');
+        if (edgeRes.ok) {
+          const edgeJson = await edgeRes.json();
+          const b = edgeJson?.rates?.bullion;
+          if (b?.gold24k_10g > 50000) {
+            setLiveBullion({
+              gold24k_10g: b.gold24k_10g,
+              silver_1kg: b.silver_1kg || baseSilver
+            });
+            return;
+          }
+        }
+      } catch {}
+
+      // 2. Fallback: static JSON + live XAU/USD spot parity
       try {
         const res = await fetch('/data/daily-rates.json');
         if (res.ok) {
