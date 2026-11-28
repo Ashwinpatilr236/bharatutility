@@ -88,46 +88,28 @@ export const LiveCivicTicker: React.FC = () => {
     } catch {}
 
     const syncDailyRates = async () => {
-      // Step A: Call Central Backend Endpoint (/api/daily-rates)
-      // On backend:
-      // If 1st user of the day -> refreshes live data and saves to central Supabase
-      // If user #2 to 10,000 of the day -> returns cached central data instantly without scraping
+      let currentFuel = { delhi: 102.12, mumbai: 111.21 };
+      let currentUsd = 92.98;
+      let currentGold = 125400;
+
+      // Step A: Load static JSON baseline (/data/daily-rates.json) for instant fuel/bullion defaults
       try {
-        const apiRes = await fetch('/api/daily-rates');
-        if (apiRes.ok) {
-          const resData = await apiRes.json();
-          const r = resData?.rates;
-          if (r?.fuel?.delhi?.petrol) {
-            const freshFuel = {
-              delhi: r.fuel.delhi.petrol,
-              mumbai: r.fuel.mumbai?.petrol || 111.21
-            };
-            const freshUsd = (typeof r?.currency?.usdInr === 'number' && r.currency.usdInr >= 70 && r.currency.usdInr <= 130)
-              ? r.currency.usdInr
-              : 92.68;
-            const freshGold = (typeof r?.bullion?.gold24k_10g === 'number' && r.bullion.gold24k_10g > 50000)
-              ? r.bullion.gold24k_10g
-              : 125080;
-
-            setFuelPrices(freshFuel);
-            setUsdInr(freshUsd);
-            setGoldRate(freshGold);
-
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                date: todayStr,
-                fuelPrices: freshFuel,
-                usdInr: freshUsd,
-                goldRate: freshGold,
-                lastUpdated: new Date().toISOString()
-              }));
-            } catch {}
-            return;
+        const staticRes = await fetch('/data/daily-rates.json');
+        if (staticRes.ok) {
+          const d = await staticRes.json();
+          if (d?.fuel?.delhi?.petrol) {
+            currentFuel = { delhi: d.fuel.delhi.petrol, mumbai: d.fuel.mumbai?.petrol || 111.21 };
+          }
+          if (typeof d?.currency?.usdInr === 'number' && d.currency.usdInr >= 70 && d.currency.usdInr <= 130) {
+            currentUsd = d.currency.usdInr;
+          }
+          if (typeof d?.bullion?.gold24k_10g === 'number' && d.bullion.gold24k_10g > 50000) {
+            currentGold = d.bullion.gold24k_10g;
           }
         }
       } catch {}
 
-      // Step B: Direct Supabase Central Check fallback (if /api endpoint not reachable)
+      // Step B: Direct Supabase Central Check (if updated by admin/backend)
       try {
         const supabase = getSupabase();
         if (supabase) {
@@ -139,50 +121,59 @@ export const LiveCivicTicker: React.FC = () => {
 
           const r = configData?.config_json;
           if (r?.fuel?.delhi?.petrol) {
-            const freshFuel = {
+            currentFuel = {
               delhi: r.fuel.delhi.petrol,
-              mumbai: r.fuel.mumbai?.petrol || 111.21
+              mumbai: r.fuel.mumbai?.petrol || currentFuel.mumbai
             };
-            const freshUsd = (typeof r?.currency?.usdInr === 'number' && r.currency.usdInr >= 70 && r.currency.usdInr <= 130)
-              ? r.currency.usdInr
-              : 92.68;
-            const freshGold = (typeof r?.bullion?.gold24k_10g === 'number' && r.bullion.gold24k_10g > 50000)
-              ? r.bullion.gold24k_10g
-              : 125080;
-
-            setFuelPrices(freshFuel);
-            setUsdInr(freshUsd);
-            setGoldRate(freshGold);
-
-            try {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify({
-                date: todayStr,
-                fuelPrices: freshFuel,
-                usdInr: freshUsd,
-                goldRate: freshGold,
-                lastUpdated: new Date().toISOString()
-              }));
-            } catch {}
-            return;
+          }
+          if (typeof r?.currency?.usdInr === 'number' && r.currency.usdInr >= 70 && r.currency.usdInr <= 130) {
+            currentUsd = r.currency.usdInr;
+          }
+          if (typeof r?.bullion?.gold24k_10g === 'number' && r.bullion.gold24k_10g > 50000) {
+            currentGold = r.bullion.gold24k_10g;
           }
         }
       } catch {}
 
-      // Step C: Static JSON fallback (/data/daily-rates.json)
+      // Step C: Live Client-Side Real-Time Fetch (runs when client opens website, CORS-enabled APIs)
       try {
-        const staticRes = await fetch('/data/daily-rates.json');
-        if (staticRes.ok) {
-          const d = await staticRes.json();
-          if (d?.fuel?.delhi?.petrol) {
-            setFuelPrices({ delhi: d.fuel.delhi.petrol, mumbai: d.fuel.mumbai?.petrol || 111.21 });
-          }
-          if (d?.currency?.usdInr && d.currency.usdInr >= 70 && d.currency.usdInr <= 130) {
-            setUsdInr(d.currency.usdInr);
-          }
-          if (d?.bullion?.gold24k_10g && d.bullion.gold24k_10g > 50000) {
-            setGoldRate(d.bullion.gold24k_10g);
+        const fxRes = await fetch('https://open.er-api.com/v6/latest/USD');
+        if (fxRes.ok) {
+          const fxData = await fxRes.json();
+          const liveInr = fxData?.rates?.INR;
+          if (typeof liveInr === 'number' && liveInr >= 70 && liveInr <= 130) {
+            currentUsd = parseFloat(liveInr.toFixed(2));
           }
         }
+      } catch {}
+
+      try {
+        const goldRes = await fetch('https://api.gold-api.com/price/XAU');
+        if (goldRes.ok) {
+          const goldData = await goldRes.json();
+          const xauUsd = goldData?.price;
+          if (typeof xauUsd === 'number' && xauUsd > 1000 && xauUsd < 10000) {
+            // Convert troy oz USD -> 10g INR with Indian import duty & GST parity (~15%)
+            const estimated24k10g = Math.round(((xauUsd / 31.1034768) * currentUsd * 10 * 1.15) / 10) * 10;
+            if (estimated24k10g > 50000 && estimated24k10g < 500000) {
+              currentGold = estimated24k10g;
+            }
+          }
+        }
+      } catch {}
+
+      setFuelPrices(currentFuel);
+      setUsdInr(currentUsd);
+      setGoldRate(currentGold);
+
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          date: todayStr,
+          fuelPrices: currentFuel,
+          usdInr: currentUsd,
+          goldRate: currentGold,
+          lastUpdated: new Date().toISOString()
+        }));
       } catch {}
     };
 

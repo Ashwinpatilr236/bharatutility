@@ -30,14 +30,39 @@ export const GoldSilverRateCalculator: React.FC = () => {
 
 
   useEffect(() => {
-    fetch('/data/daily-rates.json')
-      .then(res => res.json())
-      .then(data => {
-        if (data?.bullion?.gold24k_10g) {
-          setLiveBullion(data.bullion);
+    const loadBullion = async () => {
+      let baseGold = 125400;
+      let baseSilver = 98500;
+      try {
+        const res = await fetch('/data/daily-rates.json');
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.bullion?.gold24k_10g) baseGold = data.bullion.gold24k_10g;
+          if (data?.bullion?.silver_1kg) baseSilver = data.bullion.silver_1kg;
         }
-      })
-      .catch(err => console.log('Failed to fetch live bullion rates', err));
+      } catch {}
+
+      try {
+        const [fxRes, goldRes] = await Promise.all([
+          fetch('https://open.er-api.com/v6/latest/USD'),
+          fetch('https://api.gold-api.com/price/XAU')
+        ]);
+        if (fxRes.ok && goldRes.ok) {
+          const [fxData, goldData] = await Promise.all([fxRes.json(), goldRes.json()]);
+          const usdInr = fxData?.rates?.INR;
+          const xauUsd = goldData?.price;
+          if (typeof usdInr === 'number' && typeof xauUsd === 'number' && usdInr >= 70 && xauUsd > 1000) {
+            const liveGold24k = Math.round(((xauUsd / 31.1034768) * usdInr * 10 * 1.15) / 10) * 10;
+            if (liveGold24k > 50000 && liveGold24k < 500000) {
+              baseGold = liveGold24k;
+            }
+          }
+        }
+      } catch {}
+
+      setLiveBullion({ gold24k_10g: baseGold, silver_1kg: baseSilver });
+    };
+    loadBullion();
   }, []);
 
   const currentRates = {

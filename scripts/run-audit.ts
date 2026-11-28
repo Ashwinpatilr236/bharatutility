@@ -19,7 +19,7 @@ for (let i = 0; i < TOOLS_REGISTRY.length; i++) {
     const t1 = TOOLS_REGISTRY[i];
     const t2 = TOOLS_REGISTRY[j];
     
-    const kwOverlap = t1.keywords.filter(k => t2.keywords.includes(k));
+    const kwOverlap = (t1.keywords || []).filter(k => (t2.keywords || []).includes(k));
     const title1Words = t1.seo.title.toLowerCase().split(/[\s,-]+/).filter(w => w.length > 3);
     const title2Words = t2.seo.title.toLowerCase().split(/[\s,-]+/).filter(w => w.length > 3);
     const titleOverlap = title1Words.filter(w => title2Words.includes(w));
